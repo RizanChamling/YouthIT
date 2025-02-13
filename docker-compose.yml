@@ -1,0 +1,43 @@
+services:
+  db:
+    image: postgres:13
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    environment:
+      - POSTGRES_DB=blue_sky_db
+      - POSTGRES_USER=dbmasteruser
+      - POSTGRES_PASSWORD=YamLSafe2025S3cur37!
+  web:
+    depends_on:
+      - db
+    build:
+      context: .
+      args:
+        - GIT_SHA=${GIT_SHA}
+        - GIT_BRANCH=${GIT_BRANCH}
+    command: python manage.py runserver 0.0.0.0:8000
+    volumes:
+      - .:/app
+      - ./quiz_files:/quiz_files
+    ports:
+      - "8081:8000"
+    environment:
+      - DJANGO_ENV=development
+      - DEBUG=1
+      - DJANGO_SECRET_KEY=django-insecure-dev-key-789
+      - DJANGO_ALLOWED_HOSTS=localhost,127.0.0.1,0.0.0.0
+      - GIT_SHA=development
+      - GIT_BRANCH=development
+      
+      - SQL_ENGINE=django.db.backends.postgresql
+      - SQL_DATABASE=blue_sky_db
+      - SQL_USER=dbmasteruser
+      - SQL_PASSWORD=YamLSafe2025S3cur37!
+      - SQL_HOST=ls-ba99ee1830d7eb341e7acf8bed8c21413b6818d1.czwyaeueqb52.us-east-1.rds.amazonaws.com
+      - SQL_PORT=5432
+
+      - STRIPE_PUBLISHABLE_KEY=pk_test_placeholder
+      - STRIPE_SECRET_KEY=sk_test_placeholder
+
+volumes:
+  postgres_data:

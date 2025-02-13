@@ -1,0 +1,114 @@
+{% extends 'base.html' %}
+
+{% block title %}Course Quizzes - {{ block.super }}{% endblock %}
+
+{% block content %}
+<div class="container py-4">
+    <!-- Section Quizzes -->
+    <div class="mb-5">
+        <h2 class="mb-4">Section Quizzes</h2>
+        <div class="row row-cols-1 row-cols-md-2 g-4">
+            {% for quiz in section_quizzes %}
+            <div class="col">
+                <div class="card h-100">
+                    <div class="card-body">
+                        <h5 class="card-title">{{ quiz.section.title }}</h5>
+                        <p class="card-text">
+                            <small class="text-muted">
+                                {{ quiz.question_set.count }} questions
+                            </small>
+                        </p>
+                        <p class="card-text">
+                            Required Score: {{ quiz.passing_score }}%
+                        </p>
+                        {% if quiz.user_attempts %}
+                            <p class="text-success">
+                                Best Score: {{ quiz.user_attempts.score }}%
+                                {% if quiz.user_attempts.passed %}
+                                    <span class="badge bg-success">Passed</span>
+                                {% else %}
+                                    <span class="badge bg-danger">Not Passed</span>
+                                {% endif %}
+                            </p>
+                        {% endif %}
+                        
+                        {% if quiz.section.progress.completed %}
+                            <a href="{% url 'course:take_quiz' quiz.id %}" class="btn btn-primary">Take Quiz</a>
+                        {% else %}
+                            <button class="btn btn-secondary" disabled>
+                                Complete Section First
+                            </button>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+
+    <!-- Final Exams -->
+    <div class="mb-5">
+        <h2 class="mb-4">Final Examinations</h2>
+        <div class="alert alert-info">
+            <p>You must complete all section quizzes before taking the final exams.</p>
+        </div>
+        
+        <div class="row row-cols-1 row-cols-md-2 g-4">
+            {% for quiz in final_exams %}
+            <div class="col">
+                <div class="card h-100">
+                    <div class="card-body">
+                        <h5 class="card-title">{{ quiz.title }}</h5>
+                        <p class="card-text">
+                            <small class="text-muted">
+                                {{ quiz.question_set.count }} questions
+                            </small>
+                        </p>
+                        <p class="card-text">
+                            Required Score: {{ quiz.passing_score }}%
+                        </p>
+                        {% if quiz.user_attempts %}
+                            <p class="text-success">
+                                Best Score: {{ quiz.user_attempts.score }}%
+                                {% if quiz.user_attempts.passed %}
+                                    <span class="badge bg-success">Passed</span>
+                                {% else %}
+                                    <span class="badge bg-danger">Not Passed</span>
+                                {% endif %}
+                            </p>
+                        {% endif %}
+                        
+                        {% if all_sections_completed %}
+                            <a href="{% url 'course:take_quiz' quiz.id %}" class="btn btn-primary">Take Final Exam</a>
+                        {% else %}
+                            <button class="btn btn-secondary" disabled>
+                                Complete All Sections First
+                            </button>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+</div>
+
+{% block extra_css %}
+<style>
+    .card {
+        transition: transform 0.2s;
+        box-shadow: 0 2px 4px rgba(0,0,0,.1);
+    }
+    
+    .card:hover {
+        transform: translateY(-5px);
+        box-shadow: 0 4px 8px rgba(0,0,0,.15);
+    }
+    
+    .badge {
+        font-size: 0.8em;
+        padding: 0.4em 0.6em;
+    }
+</style>
+{% endblock %}
+{% endblock %}

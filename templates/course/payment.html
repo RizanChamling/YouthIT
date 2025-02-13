@@ -1,0 +1,112 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}Purchase Course - {{ block.super }}{% endblock %}
+
+{% block content %}
+<div class="container py-5">
+    <div class="row">
+        <div class="col-lg-8">
+            <div class="card mb-4">
+                <div class="card-header bg-primary text-white">
+                    <h4 class="mb-0">Course Details</h4>
+                </div>
+                <div class="card-body">
+                    <h5>Virginia Principles of Real Estate Course</h5>
+                    <p class="text-muted">60-Hour Prelicensing Course with 1 Year Access</p>
+                    <ul class="list-unstyled">
+                        <li><i class="fas fa-check text-success me-2"></i>Complete 60-Hour Virginia Prelicensing Course</li>
+                        <li><i class="fas fa-check text-success me-2"></i>25 Comprehensive Sections</li>
+                        <li><i class="fas fa-check text-success me-2"></i>Interactive Content & Quizzes</li>
+                        <li><i class="fas fa-check text-success me-2"></i>Progress Tracking System</li>
+                        <li><i class="fas fa-check text-success me-2"></i>Mobile-Friendly Platform</li>
+                        <li><i class="fas fa-check text-success me-2"></i>Course Completion Certificate</li>
+                        <li><i class="fas fa-check text-success me-2"></i>1 Year Access</li>
+                    </ul>
+                </div>
+            </div>
+
+            <div class="card">
+                <div class="card-header bg-primary text-white">
+                    <h4 class="mb-0">Contact Information</h4>
+                </div>
+                <div class="card-body">
+                    <form id="payment-form">
+                        {% csrf_token %}
+                        <div class="row">
+                            <div class="col-md-6 mb-3">
+                                <label for="firstName" class="form-label">First Name</label>
+                                <input type="text" class="form-control" id="firstName" name="first_name" required>
+                            </div>
+                            <div class="col-md-6 mb-3">
+                                <label for="lastName" class="form-label">Last Name</label>
+                                <input type="text" class="form-control" id="lastName" name="last_name" required>
+                            </div>
+                        </div>
+                        <div class="mb-3">
+                            <label for="email" class="form-label">Email Address</label>
+                            <input type="email" class="form-control" id="email" name="email" required>
+                            <div class="form-text">You'll use this email to log in to your course after purchase.</div>
+                        </div>
+                        <div class="mb-3">
+                            <label for="phone" class="form-label">Phone Number</label>
+                            <input type="tel" class="form-control" id="phone" name="phone" required>
+                        </div>
+                        <div class="mb-3">
+                            <label for="password" class="form-label">Password</label>
+                            <input type="password" class="form-control" id="password" name="password" required>
+                            <div class="form-text">Create a password to access your course.</div>
+                        </div>
+                        <div class="mb-3">
+                            <label for="password_confirm" class="form-label">Confirm Password</label>
+                            <input type="password" class="form-control" id="password_confirm" name="password_confirm" required>
+                        </div>
+                        <div class="mb-3">
+                            <label for="card-element" class="form-label">Credit or Debit Card</label>
+                            <div id="card-element" class="form-control" style="height: 2.4em; padding-top: .5em;"></div>
+                            <div id="card-errors" class="invalid-feedback" style="display: none;"></div>
+                        </div>
+                        <button id="submit-button" class="btn btn-primary w-100 btn-lg">
+                            Pay ${{ course_price }}
+                        </button>
+                    </form>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-lg-4">
+            <div class="card">
+                <div class="card-header bg-primary text-white">
+                    <h4 class="mb-0">Order Summary</h4>
+                </div>
+                <div class="card-body">
+                    <div class="d-flex justify-content-between mb-3">
+                        <span>Course Price:</span>
+                        <span>${{ course_price }}</span>
+                    </div>
+                    <hr>
+                    <div class="d-flex justify-content-between mb-3">
+                        <strong>Total:</strong>
+                        <strong>${{ course_price }}</strong>
+                    </div>
+                    <div class="mt-3 text-center">
+                        <small class="text-muted">
+                            <i class="fas fa-lock me-1"></i>
+                            Secure payment powered by Stripe
+                        </small>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Payment Scripts -->
+<script src="https://js.stripe.com/v3/"></script>
+<script type="text/javascript">
+    // Initialize global variables
+    const stripePublicKey = "{{ stripe_publishable_key|escapejs }}";
+    const coursePrice = {{ course_price }};
+</script>
+<script src="{% static 'js/stripe-elements.js' %}"></script>
+{% endblock %}

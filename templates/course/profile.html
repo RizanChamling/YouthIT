@@ -1,0 +1,187 @@
+{% extends 'base.html' %}
+
+{% block title %}My Profile - {{ block.super }}{% endblock %}
+
+{% block extra_css %}
+<style>
+    .profile-container {
+        max-width: 900px;
+        margin: 40px auto;
+    }
+
+    .progress-card {
+        background: white;
+        border-radius: 8px;
+        box-shadow: 0 2px 4px rgba(0,0,0,.1);
+        margin-bottom: 20px;
+        overflow: hidden;
+    }
+
+    .progress-header {
+        padding: 15px 20px;
+        background: #f8f9fa;
+        border-bottom: 1px solid #eee;
+    }
+
+    .progress-body {
+        padding: 20px;
+    }
+
+    .quiz-history {
+        margin-top: 30px;
+    }
+
+    .quiz-attempt {
+        padding: 15px;
+        border-bottom: 1px solid #eee;
+        transition: background-color 0.3s;
+    }
+
+    .quiz-attempt:hover {
+        background-color: #f8f9fa;
+    }
+
+    .quiz-attempt:last-child {
+        border-bottom: none;
+    }
+
+    .score-badge {
+        font-size: 1.2em;
+        font-weight: bold;
+    }
+
+    .score-badge.passed {
+        color: #28a745;
+    }
+
+    .score-badge.failed {
+        color: #dc3545;
+    }
+
+    .time-spent {
+        color: #6c757d;
+        font-size: 0.9em;
+    }
+
+    .section-progress {
+        margin-bottom: 15px;
+    }
+
+    .section-progress .progress {
+        height: 8px;
+        margin-top: 5px;
+    }
+
+    .completion-status {
+        display: inline-block;
+        padding: 3px 8px;
+        border-radius: 4px;
+        font-size: 0.8em;
+        margin-left: 10px;
+    }
+
+    .completion-status.completed {
+        background-color: #d4edda;
+        color: #155724;
+    }
+
+    .completion-status.in-progress {
+        background-color: #fff3cd;
+        color: #856404;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="profile-container">
+    <div class="row">
+        <!-- User Info -->
+        <div class="col-md-4">
+            <div class="progress-card">
+                <div class="progress-header">
+                    <h5 class="mb-0">Profile Information</h5>
+                </div>
+                <div class="progress-body">
+                    <p><strong>Username:</strong> {{ user.username }}</p>
+                    <p><strong>Email:</strong> {{ user.email|default:"Not provided" }}</p>
+                    <p><strong>Member since:</strong> {{ user.date_joined|date:"F j, Y" }}</p>
+                    <p>
+                        <strong>Course Status:</strong>
+                        {% if user.userprofile.course_completed %}
+                            <span class="badge bg-success">Completed</span>
+                        {% elif user.userprofile.has_paid %}
+                            <span class="badge bg-primary">In Progress</span>
+                        {% else %}
+                            <span class="badge bg-warning">Not Started</span>
+                        {% endif %}
+                    </p>
+                </div>
+            </div>
+        </div>
+
+        <!-- Course Progress -->
+        <div class="col-md-8">
+            <div class="progress-card">
+                <div class="progress-header">
+                    <h5 class="mb-0">Course Progress</h5>
+                </div>
+                <div class="progress-body">
+                    {% for progress in user_progress %}
+                        <div class="section-progress">
+                            <div class="d-flex justify-content-between align-items-center">
+                                <h6 class="mb-1">{{ progress.section.title }}</h6>
+                                {% if progress.completed %}
+                                    <span class="completion-status completed">Completed</span>
+                                {% else %}
+                                    <span class="completion-status in-progress">In Progress</span>
+                                {% endif %}
+                            </div>
+                            <div class="progress">
+                                <div class="progress-bar" role="progressbar" 
+                                     style="width: {{ progress.time_spent|divisibleby:progress.section.minimum_time_seconds|multiply:100 }}%">
+                                </div>
+                            </div>
+                            <small class="time-spent">
+                                Time spent: {{ progress.time_spent|divisibleby:60 }} minutes
+                            </small>
+                        </div>
+                    {% empty %}
+                        <p class="text-muted">No progress recorded yet.</p>
+                    {% endfor %}
+                </div>
+            </div>
+
+            <!-- Quiz History -->
+            <div class="progress-card quiz-history">
+                <div class="progress-header">
+                    <h5 class="mb-0">Quiz History</h5>
+                </div>
+                <div class="progress-body">
+                    {% for attempt in quiz_attempts %}
+                        <div class="quiz-attempt">
+                            <div class="d-flex justify-content-between align-items-center">
+                                <div>
+                                    <h6 class="mb-1">{{ attempt.quiz.title }}</h6>
+                                    <small class="text-muted">
+                                        Attempted on {{ attempt.completed_at|date:"F j, Y, g:i a" }}
+                                    </small>
+                                </div>
+                                <div class="text-end">
+                                    <div class="score-badge {% if attempt.passed %}passed{% else %}failed{% endif %}">
+                                        {{ attempt.score }}%
+                                    </div>
+                                    <small class="d-block">
+                                        {% if attempt.passed %}Passed{% else %}Failed{% endif %}
+                                    </small>
+                                </div>
+                            </div>
+                        </div>
+                    {% empty %}
+                        <p class="text-muted">No quiz attempts yet.</p>
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

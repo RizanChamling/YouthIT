@@ -1,0 +1,115 @@
+{% extends 'base.html' %}
+
+{% block title %}Quiz Results - {{ block.super }}{% endblock %}
+
+{% block extra_css %}
+<style>
+    .results-container {
+        max-width: 800px;
+        margin: 40px auto;
+        padding: 20px;
+    }
+
+    .score-display {
+        text-align: center;
+        padding: 30px;
+        margin-bottom: 30px;
+        border-radius: 8px;
+    }
+
+    .score-display.passed {
+        background-color: #d4edda;
+        border: 1px solid #c3e6cb;
+    }
+
+    .score-display.failed {
+        background-color: #f8d7da;
+        border: 1px solid #f5c6cb;
+    }
+
+    .score-number {
+        font-size: 48px;
+        font-weight: bold;
+        margin: 20px 0;
+    }
+
+    .passed .score-number {
+        color: #28a745;
+    }
+
+    .failed .score-number {
+        color: #dc3545;
+    }
+
+    .action-buttons {
+        text-align: center;
+        margin-top: 30px;
+    }
+
+    .feedback {
+        margin-top: 30px;
+        padding: 20px;
+        background: #f8f9fa;
+        border-radius: 8px;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="results-container">
+    <h1 class="text-center mb-4">Quiz Results</h1>
+
+    {% with latest_attempt=quiz.quizattempt_set.filter(user=user).latest('completed_at') %}
+        <div class="score-display {% if latest_attempt.passed %}passed{% else %}failed{% endif %}">
+            <h2>Your Score</h2>
+            <div class="score-number">{{ latest_attempt.score }}%</div>
+            <p class="mb-0">
+                {% if latest_attempt.passed %}
+                    Congratulations! You passed the quiz!
+                {% else %}
+                    You need {{ quiz.passing_score }}% to pass. Keep trying!
+                {% endif %}
+            </p>
+        </div>
+
+        <div class="feedback">
+            <h3>What's Next?</h3>
+            {% if latest_attempt.passed %}
+                {% if quiz.is_final %}
+                    <p>You've completed the final exam! You can now access your certificate.</p>
+                {% else %}
+                    <p>You can now proceed to the next section of the course.</p>
+                {% endif %}
+            {% else %}
+                <p>Review the material and try again when you're ready. Remember:</p>
+                <ul>
+                    <li>Take your time reading each question</li>
+                    <li>Review the course material thoroughly</li>
+                    <li>Pay attention to key concepts and definitions</li>
+                </ul>
+            {% endif %}
+        </div>
+
+        <div class="action-buttons">
+            {% if latest_attempt.passed %}
+                {% if quiz.is_final %}
+                    <a href="{% url 'course:certificate' %}" class="btn btn-success btn-lg">
+                        View Certificate
+                    </a>
+                {% else %}
+                    <a href="{% url 'course:index' %}" class="btn btn-primary btn-lg">
+                        Continue Course
+                    </a>
+                {% endif %}
+            {% else %}
+                <a href="{% url 'course:take_quiz' quiz.id %}" class="btn btn-primary btn-lg">
+                    Try Again
+                </a>
+                <a href="{% url 'course:section_detail' quiz.section.id %}" class="btn btn-outline-primary btn-lg ms-2">
+                    Review Material
+                </a>
+            {% endif %}
+        </div>
+    {% endwith %}
+</div>
+{% endblock %}

@@ -1,0 +1,155 @@
+{% extends 'base.html' %}
+
+{% block title %}My Course Dashboard - {{ block.super }}{% endblock %}
+
+{% load static %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'css/course.css' %}">
+{% endblock %}
+
+{% block content %}
+    <!-- Section Content -->
+    <div class="section-content">
+        <div class="section-content-inner">
+            <div class="section-header">
+                <h1 class="h3">Welcome, {{ user.first_name }}!</h1>
+                <p class="lead mb-0">Continue your journey to becoming a licensed real estate agent.</p>
+            </div>
+
+            {% if current_section %}
+                <!-- Section content will be loaded here -->
+                {% with section=current_section user_progress=current_section.progress %}
+                    {% include 'course/detail.html' %}
+                {% endwith %}
+            {% else %}
+                <div class="text-center py-5">
+                    <h2>Select a section to begin</h2>
+                    <p>Choose a section from the menu on the left to start learning.</p>
+                </div>
+            {% endif %}
+        </div>
+    </div>
+{% endblock %}
+
+{% block sidebar %}
+    <nav class="section-sidebar" id="sectionSidebar" aria-label="Course sections navigation">
+        <button class="toggle-sidebar" type="button">
+            <i class="fas fa-chevron-left" aria-hidden="true"></i>
+        </button>
+        <div class="sidebar-header">
+            <h5>Course Sections</h5>
+            <div class="progress mb-2">
+<div class="progress-bar" role="progressbar" 
+     style="width: '{{ progress_percentage }}%'"
+     aria-valuenow="{{ progress_percentage }}"
+     aria-valuemin="0"
+     aria-valuemax="100">
+    {{ progress_percentage }}%
+</div>
+            </div>
+        </div>
+        
+        <ul class="section-list" role="list">
+            {% for section in sections %}
+                <li class="section-item {% if section.id == current_section.id %}active{% endif %} {% if not section.available %}locked{% endif %}"
+                    role="listitem">
+                    <a href="{% if section.available %}{% url 'course:dashboard' %}?section={{ section.id }}{% else %}#{% endif %}" 
+                       class="d-flex align-items-center text-decoration-none {% if section.id == current_section.id %}text-white{% else %}text-dark{% endif %}"
+                       {% if not section.available %}
+                           aria-disabled="true"
+                           title="Complete previous sections to unlock"
+                       {% endif %}
+                       {% if section.id == current_section.id %}
+                           aria-current="true"
+                       {% endif %}>
+                        <span class="status-icon" aria-hidden="true">
+                            {% if section.progress.completed %}
+                                <i class="fas fa-check-circle text-success"></i>
+                            {% elif section.available %}
+                                <i class="fas fa-circle"></i>
+                            {% else %}
+                                <i class="fas fa-lock text-muted"></i>
+                            {% endif %}
+                        </span>
+                        <div class="flex-grow-1">
+                            <div class="section-title">Section {{ section.order }}: {{ section.title }}</div>
+                            {% if section.progress %}
+                                <div class="progress progress-sm">
+                                    <div class="progress-bar" role="progressbar" 
+                                         style="width: '{{ section.progress.time_percentage }}%'"
+                                         aria-valuenow="{{ section.progress.time_percentage }}"
+                                         aria-valuemin="0"
+                                         aria-valuemax="100"
+                                         aria-label="Section progress: {{ section.progress.time_percentage }}%">
+                                    </div>
+                                </div>
+                            {% endif %}
+                        </div>
+                    </a>
+                </li>
+            {% endfor %}
+            
+            <!-- Final Exam Section -->
+            {% if user.userprofile.course_completed %}
+                <li class="section-item" role="listitem">
+                    <a href="{% url 'course:final_exam' %}" 
+                       class="d-flex align-items-center text-decoration-none text-dark">
+                        <span class="status-icon" aria-hidden="true">
+                            <i class="fas fa-graduation-cap"></i>
+                        </span>
+                        <div class="flex-grow-1">
+                            <div class="section-title">Final Exam</div>
+                        </div>
+                    </a>
+                </li>
+            {% endif %}
+        </ul>
+    </nav>
+{% endblock %}
+
+{% block extra_js %}
+{% load static %}
+<script src="{% static 'js/logging.js' %}"></script>
+<script src="{% static 'js/sidebar.js' %}?v=2"></script>
+<script src="{% static 'js/course-dashboard.js' %}"></script>
+<script src="{% static 'js/timer.js' %}"></script>
+{% csrf_token %}
+<script>
+    // Additional page load timing logging
+    console.log('[Page] Document readiness state:', document.readyState);
+    window.addEventListener('load', () => {
+        console.log('[Page] Window load complete');
+        console.log('[Page] Navigation timing:', {
+            loadTime: window.performance.timing.loadEventEnd - window.performance.timing.navigationStart,
+            domContentLoaded: window.performance.timing.domContentLoadedEventEnd - window.performance.timing.navigationStart,
+            firstPaint: window.performance.getEntriesByType('paint')[0]?.startTime,
+            firstContentfulPaint: window.performance.getEntriesByType('paint')[1]?.startTime
+        });
+        
+        // Log any resource loading issues
+        const resources = window.performance.getEntriesByType('resource');
+        const slowResources = resources.filter(r => r.duration > 1000);
+        if (slowResources.length > 0) {
+            console.warn('[Page] Slow loading resources:', 
+                slowResources.map(r => ({
+                    name: r.name,
+                    duration: r.duration,
+                    type: r.initiatorType
+                }))
+            );
+        }
+    });
+
+    // Log any JavaScript errors
+    window.addEventListener('error', (event) => {
+        console.error('[Page] Runtime error:', {
+            message: event.message,
+            filename: event.filename,
+            lineNumber: event.lineno,
+            columnNumber: event.colno,
+            error: event.error
+        });
+    });
+</script>
+{% endblock %}
