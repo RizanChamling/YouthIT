@@ -28,16 +28,24 @@
                 </div>
             </div>
             <div class="timer-info d-flex justify-content-between">
-                <span class="me-3">Time Spent: <span id="timeSpent" class="fw-bold">0:00</span></span>
+                <span class="me-3">Time Spent: 
+                    <span id="timeSpent" class="fw-bold">
+                        {{ minutes_spent }}m {{ seconds_spent }}s
+                    </span>
+                </span>
+                
                 <span class="me-3">Required: <span class="fw-bold">{{ required_minutes }} minutes</span></span>
-                <span>Progress: <span id="progressPercent" class="fw-bold">0%</span></span>
+                <span>Progress: <span id="progressPercent" class="fw-bold">{{ progress_percentage}}</span></span>
             </div>
         </div>
 
-        <!-- Timer Configuration -->
+        {% comment %} <!-- Timer Configuration -->
         <script id="timerConfig" type="application/json">
             {{ timer_config|json_script:"timerConfig" }}
-        </script>
+        </script> {% endcomment %}
+
+        {{ timer_config|json_script:"timerConfig" }}
+
 
         {% if debug %}
         <!-- Debug Info -->

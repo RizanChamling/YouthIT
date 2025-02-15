@@ -108,16 +108,17 @@ if os.getenv('DJANGO_ENV') == 'production':
     }
 else:
     DATABASES = {
-        'default': {
-            'ENGINE': os.getenv('SQL_ENGINE', 'django.db.backends.postgresql'),
-            'NAME': os.getenv('SQL_DATABASE', 'blue_sky_db'),
-            'USER': os.getenv('SQL_USER', 'dbmasteruser'),
-            'PASSWORD': os.getenv('SQL_PASSWORD', 'default_password'),
-            'HOST': os.getenv('SQL_HOST', 'localhost'),
-            'PORT': os.getenv('SQL_PORT', '5432'),
-            'OPTIONS': {}
-        }
+    'default': {
+        'ENGINE': 'django.db.backends.postgresql',
+        'NAME': os.getenv('SQL_DATABASE', 'blue_sky_db'),
+        'USER': os.getenv('SQL_USER', 'dbmasteruser'),
+        'PASSWORD': os.getenv('SQL_PASSWORD', 'YamLSafe2025S3cur37!'),
+        'HOST': os.getenv('SQL_HOST', 'ls-ba99ee1830d7eb341e7acf8bed8c21413b6818d1.czwyaeueqb52.us-east-1.rds.amazonaws.com'),
+        'PORT': os.getenv('SQL_PORT', '5432'),
+        'OPTIONS': {}
     }
+}
+
 
 # Password validation
 AUTH_PASSWORD_VALIDATORS = [

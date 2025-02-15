@@ -166,7 +166,10 @@ def dashboard(request):
                 'sectionId': current_section.id,
                 'csrfToken': get_token(request),
                 'username': request.user.username,
-                'isCompleted': bool(current_progress and current_progress.completed)
+                'isCompleted': bool(current_progress and current_progress.completed),
+                'required_minutes': current_section.minimum_time_seconds // 60,
+                'time_spent': current_progress.time_spent
+
             }
             log_timer_event(request.user, current_section.id if current_section else None, 'timer_config_created', 0, {
                 'timer_config': timer_config
@@ -180,7 +183,9 @@ def dashboard(request):
             'progress_percentage': round(progress_percentage, 1),
             'active_page': 'dashboard',
             'timer_config': timer_config,
-            'prev_section_completed': prev_section_completed  # Pass to the template
+            'prev_section_completed': prev_section_completed,  # Pass to the template
+            'required_minutes': current_section.minimum_time_seconds // 60,
+            'time_spent': current_progress.time_spent
         }
         print(f"Context: {context}")
 
@@ -272,6 +277,8 @@ def section_detail(request, section_id):
     except UserProgress.DoesNotExist:
         progress = UserProgress.objects.create(user=request.user, section=section)
 
+        print(f"[DEBUG] Section: {section.title}, Minimum Time Required (DB): {section.minimum_time_seconds}")  # ✅ LOG
+
     # Calculate prev_section_completed
     prev_section_completed = True  # Default to True for the first section
     prev_section = CourseSection.objects.filter(order__lt=section.order).order_by('-order').first()
@@ -306,43 +313,24 @@ def section_detail(request, section_id):
     })
 
     try:
-        log_timer_event(request.user, section.id, 'creating_timer_config', 0, {
-            'raw_values': {
-                'minimum_time_seconds': section.minimum_time_seconds,
-                'time_spent': progress.time_spent,
-                'section_id': section.id,
-                'completed': progress.completed,
-                'required_minutes': required_minutes
-            }
-        })
-        # Prepare timer configuration with proper type conversion
+        # Ensure `required_minutes` is computed properly
+        required_minutes = section.minimum_time_seconds // 60
+
         timer_config = {
-            'minTimeRequired': int(section.minimum_time_seconds),
-            'initialTimeSpent': int(progress.time_spent),
-            'sectionId': int(section.id),
-            'csrfToken': get_token(request),
-            'username': str(request.user.username),
-            'isCompleted': bool(progress.completed),
-            'required_minutes': required_minutes
+            "minTimeRequired": int(section.minimum_time_seconds),
+            "initialTimeSpent": int(progress.time_spent) if progress else 0,
+            "sectionId": int(section.id),
+            "csrfToken": get_token(request),
+            "username": str(request.user.username),
+            "isCompleted": bool(progress.completed) if progress else False,
+            "required_minutes": int(required_minutes)  # ✅ Ensure it's included
         }
 
-        # Log the timer configuration for debugging
-        log_timer_event(request.user, section.id, 'timer_config_created', progress.time_spent, {
-            'timer_config': timer_config,
-            'raw_values': {
-                'minimum_time_seconds': section.minimum_time_seconds,
-                'time_spent': progress.time_spent,
-                'section_id': section.id,
-                'completed': progress.completed,
-                'required_minutes': required_minutes
-            }
-        })
-        log_timer_event(request.user, section.id, 'timer_config_created', 0, {
-            'timer_config': timer_config
-        })
+        print("🚀 Timer Config Before JSON:", timer_config)  # ✅ Debugging
 
-        # Convert to JSON string to ensure proper serialization
-        timer_config_json = json.dumps(timer_config)
+        # Convert to JSON string
+        timer_config_json = json.dumps(timer_config, indent=4, ensure_ascii=False)
+
     except Exception as e:
         log_error('timer_config_error', str(e), request.user)
         timer_config_json = '{}'  # Provide empty config on error
@@ -374,7 +362,9 @@ def section_detail(request, section_id):
         'seconds_spent': seconds_spent,
         'prev_section_completed': prev_section_completed,
         'quiz_passed': quiz_passed,
-        'required_minutes': required_minutes  # Add required_minutes to context
+        'quiz_passed': quiz_passed,
+        'required_minutes': required_minutes , # Add required_minutes to context
+        'time_spent': progress.time_spent
     }
 
     # Log timer initialization data
@@ -388,6 +378,8 @@ def section_detail(request, section_id):
     log_timer_event(request.user, section.id, 'section_detail_loaded', 0, {
         'timer_config': timer_config
     })
+
+    print("🚀 Timer Config (Before Passing to Template):", json.dumps(timer_config, indent=4))
 
     return render(request, 'course/detail.html', context)
 

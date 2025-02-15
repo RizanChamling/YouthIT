@@ -37,6 +37,10 @@ class CourseTimer {
                 progressPercentEl.textContent = `${Math.round(progressPercent)}%`;
             }
 
+              // ✅ Log to confirm timer is running
+        console.log(`[Timer] Time Spent: ${this.timeSpent} seconds`);
+        console.log(`[Timer] Progress: ${progressPercent}%`);
+
             window.logger.debug('[Timer] Progress updated:', {
                 timeSpent: this.timeSpent,
                 progressPercent,
@@ -53,6 +57,7 @@ class CourseTimer {
     }
 
     async saveProgress() {
+      console.log(`[Timer] Saving progress: ${this.timeSpent} seconds`);
         window.logger.debug('[Timer] saveProgress called');
         // Don't save if no time has passed since last save
         if (this.timeSpent === this.lastSaveTime) {
@@ -89,8 +94,11 @@ class CourseTimer {
                 });
 
                 const data = await response.json();
+                console.log('[Timer] Save Response:', data);
+
                 window.logger.debug('[Timer] saveProgress response:', data);
                 if (data.status === 'success') {
+                  console.log('[Timer] Progress saved successfully.');
                     window.logger.info('[Timer] Progress saved successfully:', this.timeSpent);
                     this.lastSaveTime = this.timeSpent;
                     if (this.timeSpent >= this.minTimeRequired) {
@@ -98,6 +106,7 @@ class CourseTimer {
                         location.reload();
                     }
                 } else {
+                  console.error('[Timer] Failed to save progress:', data);
                     window.logger.error('[Timer] Error saving progress:', data);
                 }
             } catch (error) {
@@ -246,6 +255,8 @@ class CourseTimer {
   }
 
   initTimer() {
+    console.log('[Timer] Timer started!');
+
     window.logger.debug('[Timer] initTimer called');
     if (!this.isInitialized) {
       window.logger.warn('[Timer] Timer not initialized - initTimer exiting');
@@ -267,6 +278,9 @@ class CourseTimer {
         this.timeSpent++;
         this.updateProgress();
 
+        console.log(`[Timer] Time Updated: ${this.timeSpent} seconds`);
+
+
         if (this.timeSpent % 30 === 0 || this.timeSpent === this.minTimeRequired) {
           this.saveProgress();
         }
@@ -278,12 +292,14 @@ class CourseTimer {
     setupVisibilityHandler() {
     document.addEventListener('visibilitychange', () => {
       if (document.hidden) {
+        console.log('[Timer] Tab hidden, saving progress...');
         this.saveProgress();
         if (this.timerInterval) {
           clearInterval(this.timerInterval);
           this.timerInterval = null;
         }
       } else {
+        console.log('[Timer] Tab active, resuming timer...');
         if (!this.timerInterval) {
           this.initTimer();
         }
