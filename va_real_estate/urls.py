@@ -6,8 +6,11 @@ from django.contrib.auth import views as auth_views
 from course.views import CustomLoginView
 
 urlpatterns = [
+     path('api/', include('api.urls')),  # ✅ API URLs
+    path('course/', include(('course.urls', 'course'), namespace='course')),
+    path('api/v1/', include(('api.urls', 'api'), namespace='v1')),
+
     path('admin/', admin.site.urls),
-    path('', include('course.urls')),  # points root URL to the course app
     path('login/', CustomLoginView.as_view(), name='login'),
     path('logout/', auth_views.LogoutView.as_view(next_page='course:index'), name='logout'),
     # Password reset URLs
@@ -24,7 +27,6 @@ urlpatterns = [
          auth_views.PasswordResetCompleteView.as_view(template_name='course/password_reset_complete.html'), 
          name='password_reset_complete'),
     # API URLs - Version 1
-    path('api/v1/', include(('api.urls', 'api'), namespace='v1')),
 ]
 
 if settings.DEBUG:

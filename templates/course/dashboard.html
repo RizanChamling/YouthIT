@@ -109,11 +109,13 @@
 {% endblock %}
 
 {% block extra_js %}
-{% load static %}
-<script src="{% static 'js/logging.js' %}"></script>
-<script src="{% static 'js/sidebar.js' %}?v=2"></script>
-<script src="{% static 'js/course-dashboard.js' %}"></script>
-<script src="{% static 'js/timer.js' %}"></script>
+    {% load static %}
+    <script src="{% static 'js/logging.js' %}"></script>
+    <script src="{% static 'js/sidebar.js' %}?v=2"></script>
+    <script src="{% static 'js/course-dashboard.js' %}"></script>
+{% endblock %}
+
+
 {% csrf_token %}
 <script>
     // Additional page load timing logging
@@ -152,4 +154,4 @@
         });
     });
 </script>
-{% endblock %}
+

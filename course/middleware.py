@@ -11,23 +11,18 @@ class UserActivityMiddleware:
         
         if request.user.is_authenticated and request.path.startswith('/course/section/'):
             try:
-                # Extract section ID from URL
                 section_id = request.path.split('/')[-1]
                 if section_id.isdigit():
                     section = CourseSection.objects.get(id=section_id)
-                    progress, created = UserProgress.objects.get_or_create(
-                        user=request.user,
-                        section=section
-                    )
-                    
-                    # Update time spent (add 10 seconds for each request)
-                    progress.time_spent += 10
+                    progress, created = UserProgress.objects.get_or_create(user=request.user, section=section)
+
+                    # ❌ REMOVE AUTO-INCREMENT
+                    # progress.time_spent += 10  
+
+                    # ✅ Let `update_progress()` handle updates
                     progress.save()
                     
-                    # Check if minimum time requirement is met
-                    if progress.time_spent >= section.minimum_time_seconds and not progress.completed:
-                        progress.completed = True
-                        progress.save()
+                    # ✅ Ensure completion logic is handled correctly
             except (CourseSection.DoesNotExist, ValueError, IndexError):
                 pass
 

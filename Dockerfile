@@ -34,6 +34,7 @@ COPY scripts/entrypoint.sh /app/scripts/entrypoint.sh
 RUN chmod +x /app/scripts/entrypoint.sh
 
 
+
 # Expose port
 EXPOSE 8081
 

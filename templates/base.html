@@ -2,6 +2,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
+    {% load static %}
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>{% block title %}Blue Sky Online Real Estate School{% endblock %}</title>
@@ -12,7 +13,9 @@
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
     <!-- Custom CSS -->
     <link href="{% static 'css/main.css' %}" rel="stylesheet">
+    
     {% block extra_css %}{% endblock %}
+
 </head>
 <body class="d-flex flex-column vh-100">
     <!-- Hidden form for CSRF token -->
@@ -77,6 +80,8 @@
                     {% endfor %}
                 </div>
             {% endif %}
+
+            
             
             {% block content %}{% endblock %}
         </div>
@@ -125,6 +130,8 @@
             console.log('DOM loaded at:', new Date().toISOString());
         });
 </script>
+
+
     
     <!-- Chat functionality -->
     <script>

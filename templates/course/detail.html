@@ -1,3 +1,4 @@
+{% load static %} 
 {% if not prev_section_completed %}
 <div class="requirements-notice">
     <i class="fas fa-lock me-2"></i>
@@ -34,17 +35,30 @@
                     </span>
                 </span>
                 
+               
                 <span class="me-3">Required: <span class="fw-bold">{{ required_minutes }} minutes</span></span>
-                <span>Progress: <span id="progressPercent" class="fw-bold">{{ progress_percentage}}</span></span>
+                <span>Progress: 
+                    <span id="progressPercent" class="fw-bold">
+                        {{ progress_percentage }}%
+                    </span>
+                </span>
+                
+                
             </div>
         </div>
+
+        <input type="hidden" name="csrfmiddlewaretoken" value="{{ csrf_token }}">
 
         {% comment %} <!-- Timer Configuration -->
         <script id="timerConfig" type="application/json">
             {{ timer_config|json_script:"timerConfig" }}
         </script> {% endcomment %}
 
-        {{ timer_config|json_script:"timerConfig" }}
+    
+
+        
+
+
 
 
         {% if debug %}
@@ -146,3 +160,89 @@
         </div>
     </div>
 </div>
+
+
+
+{{ timer_config|json_script:"timerConfig" }}
+
+<script>
+    document.addEventListener("DOMContentLoaded", function () {
+        console.log("[🔥 DEBUG] Checking for `timerConfig`...");
+        const configElement = document.getElementById("timerConfig");
+
+        if (configElement) {
+            let script = document.createElement("script");
+            script.src = "{% static 'js/timer.js' %}";
+            script.defer = true;
+
+            // ✅ When script loads, trigger `CourseTimerInstance` setup
+            script.onload = function () {
+                console.log("[✅ DEBUG] `timer.js` fully loaded, initializing CourseTimerInstance...");
+                if (!window.CourseTimerInstance) {
+                    initializeCourseTimer();
+                }
+            };
+
+            document.body.appendChild(script);
+            console.log("[🔥 DEBUG] Loading `timer.js` dynamically...");
+        } else {
+            console.error("[❌ ERROR] `timerConfig` not found! Timer will not load.");
+        }
+    });
+
+    function initializeCourseTimer() {
+        console.log("[🔥 DEBUG] Running `initializeCourseTimer()`...");
+        const configElement = document.getElementById("timerConfig");
+
+        if (!configElement) {
+            console.error("[❌ ERROR] `timerConfig` element not found!");
+            return;
+        }
+
+        let config;
+        try {
+            config = JSON.parse(configElement.textContent.trim());
+            console.log("[🔥 DEBUG] Parsed `timerConfig`:", config);
+        } catch (error) {
+            console.error("[❌ ERROR] Failed to parse `timerConfig` JSON:", error);
+            return;
+        }
+
+        if (!window.CourseTimerInstance) {
+            window.CourseTimerInstance = new CourseTimer(config);
+            console.log("[✅ DEBUG] `CourseTimerInstance` successfully created:", window.CourseTimerInstance);
+        } else {
+            console.warn("[⚠️ WARNING] `CourseTimerInstance` already exists. Skipping reinitialization.");
+        }
+    }
+</script>
+
+
+<script>
+    document.addEventListener("DOMContentLoaded", function () {
+        let timeSpent = parseInt("{{ user_progress.time_spent }}") || 0;
+        let requiredTime = parseInt("{{ section.minimum_time_seconds }}") || 1; // Avoid division by zero
+    
+        function updateTimer() {
+            let minutes = Math.floor(timeSpent / 60);
+            let seconds = timeSpent % 60;
+    
+            // Update Time Spent Text
+            document.getElementById("timeSpent").innerText = `${minutes}m ${seconds}s`;
+    
+            // Calculate and Update Progress Percentage
+            let progressPercentage = Math.min((timeSpent / requiredTime) * 100, 100);
+            document.getElementById("progressPercent").innerText = progressPercentage.toFixed(1) + "%";
+    
+            // Update Progress Bar Width
+            document.getElementById("timeProgress").style.width = progressPercentage + "%";
+        }
+    
+        // Start Timer and Update Every Second
+        setInterval(function () {
+            timeSpent++;
+            updateTimer();
+        }, 1000);
+    });
+    
+</script>

@@ -4,6 +4,7 @@ from django.contrib.auth.decorators import login_required
 from django.middleware.csrf import get_token
 from django.core.serializers.json import DjangoJSONEncoder
 import json
+from django.views.decorators.csrf import csrf_protect
 from django.conf import settings
 from django.contrib.auth.forms import UserCreationForm
 from django.contrib.auth import login, logout, views as auth_views
@@ -56,6 +57,15 @@ def payment(request):
         'stripe_publishable_key': stripe_publishable_key,
         'course_price': course_price
     })
+
+@csrf_exempt
+def frontend_log(request):
+    try:
+        data = json.loads(request.body)
+        print(f"[Frontend Log] {data}")  # Log it for debugging
+        return JsonResponse({"status": "success"})
+    except Exception as e:
+        return JsonResponse({"status": "error", "message": str(e)}, status=400)
 
 @login_required
 @log_view_access
@@ -205,65 +215,69 @@ def dashboard(request):
         messages.error(request, 'An error occurred while loading the dashboard.')
         return redirect('course:index')
 
-@login_required
-@log_view_access
+@login_required  # ✅ Ensure user is logged in
+@csrf_protect  # ✅ Secure against CSRF attacks
+@require_POST  # ✅ Accept only POST requests
 def update_progress(request):
     try:
+        # ✅ Parse JSON request body
         data = json.loads(request.body)
-        section = get_object_or_404(CourseSection, id=data['section_id'])
+        print(f"[✅ DEBUG] Received POST: {data}")
+
+        # ✅ Fetch the section
+        section = get_object_or_404(CourseSection, id=data.get('section_id'))
+
+        # ✅ Fetch or create user progress record
         progress, created = UserProgress.objects.get_or_create(user=request.user, section=section)
 
-        log_timer_event(request.user, data.get('section_id'), 'update_progress_called', data.get('time_spent', 0), {
-            'request_data': data
-        })
+        new_time_spent = int(data.get('time_spent', 0))
 
-        log_timer_event(request.user, section.id, 'progress_update_request', data['time_spent'], {
-            'request_data': data,
-            'previous_time': progress.time_spent,
-            'minimum_required': section.minimum_time_seconds,
-            'was_completed': progress.completed,
-            'was_created': created
-        })
+        if new_time_spent < 0:
+            return JsonResponse({'status': 'error', 'message': 'Time spent cannot be negative'}, status=400)
 
-        # Log timer event
-        log_timer_event(request.user, section.id, 'progress_update', data['time_spent'], {
-            'previous_time': progress.time_spent,
-            'minimum_required': section.minimum_time_seconds,
-            'was_completed': progress.completed
-        })
+        updated = False  # Flag to track if changes were made
 
-        # Update time spent
-        progress.time_spent = data['time_spent']
+        # ✅ Ensure progress is increasing correctly
+        if new_time_spent > progress.time_spent:
+            progress.time_spent = new_time_spent
+            updated = True
+            print(f"[✅ DEBUG] Updating time_spent to {new_time_spent}")
+
+        # ✅ Mark as completed if minimum time is met
         if progress.time_spent >= section.minimum_time_seconds and not progress.completed:
             progress.completed = True
-            log_timer_event(request.user, section.id, 'section_completed', progress.time_spent)
+            updated = True
+            print(f"[✅ DEBUG] Section {section.id} marked as COMPLETED!")
 
-        # Log updated progress
-        log_timer_event(request.user, section.id, 'progress_about_to_save', progress.time_spent, {
-            'new_time': progress.time_spent,
-            'minimum_required': section.minimum_time_seconds,
-            'is_completed': progress.completed
-        })
+        if updated:
+            progress.save()
+            print(f"[✅ DEBUG] Progress Saved: time_spent={progress.time_spent}, completed={progress.completed}")
+            return JsonResponse({'status': 'success', 'time_spent': progress.time_spent, 'completed': progress.completed})
+        else:
+            print("[ℹ️ DEBUG] No changes in progress data.")
+            return JsonResponse({'status': 'no_change', 'message': 'No updates needed'}, status=200)
+        
+        
 
-        progress.save()
+    except json.JSONDecodeError:
+        return JsonResponse({'status': 'error', 'message': 'Invalid JSON format'}, status=400)
 
-        log_timer_event(request.user, section.id, 'progress_saved', progress.time_spent, {
-            'new_time': progress.time_spent,
-            'minimum_required': section.minimum_time_seconds,
-            'is_completed': progress.completed
-        })
+    except KeyError:
+        return JsonResponse({'status': 'error', 'message': 'Missing required fields'}, status=400)
 
-        return JsonResponse({'status': 'success'})
     except Exception as e:
-        log_error('progress_update_error', str(e), request.user, {
-            'request_data': data if 'data' in locals() else None
-        })
-        return JsonResponse({'status': 'error', 'message': str(e)}, status=400)
+        print(f"[ERROR] ❌ Progress Update Failed: {e}")
+        return JsonResponse({'status': 'error', 'message': str(e)}, status=500)
 
 @login_required
 @log_view_access
 def section_detail(request, section_id):
     section = get_object_or_404(CourseSection, id=section_id)
+
+    progress, created = UserProgress.objects.get_or_create(user=request.user, section=section)
+
+    # ✅ Ensure progress time is correct
+    print(f"[DEBUG] Loaded Time Spent: {progress.time_spent}")
 
     # Check if user has paid
     if not request.user.userprofile.has_paid:
@@ -318,7 +332,7 @@ def section_detail(request, section_id):
 
         timer_config = {
             "minTimeRequired": int(section.minimum_time_seconds),
-            "initialTimeSpent": int(progress.time_spent) if progress else 0,
+            "initialTimeSpent": progress.time_spent,  # ✅ Load stored progress
             "sectionId": int(section.id),
             "csrfToken": get_token(request),
             "username": str(request.user.username),
@@ -380,8 +394,31 @@ def section_detail(request, section_id):
     })
 
     print("🚀 Timer Config (Before Passing to Template):", json.dumps(timer_config, indent=4))
+    return render(request, 'course/detail.html', {
+        'section': section,
+        'user_progress': progress,
+        'timer_config': timer_config,
+        'progress_percentage': min((progress.time_spent / section.minimum_time_seconds) * 100, 100),
+        'minutes_spent': progress.time_spent // 60,
+        'seconds_spent': progress.time_spent % 60
+    })
 
-    return render(request, 'course/detail.html', context)
+@login_required
+def get_progress(request):
+    try:
+        section_id = request.GET.get('section_id')
+        section = get_object_or_404(CourseSection, id=section_id)
+        progress = UserProgress.objects.get(user=request.user, section=section)
+
+        print(f"[DEBUG] ✅ Returning Stored Progress: {progress.time_spent}")
+
+        return JsonResponse({'status': 'success', 'time_spent': progress.time_spent, 'completed': progress.completed})
+    except UserProgress.DoesNotExist:
+        print("[DEBUG] ⚠️ No Stored Progress Found, returning 0")
+        return JsonResponse({'status': 'success', 'time_spent': 0, 'completed': False})
+
+
+
 
 class CustomLoginView(auth_views.LoginView):
     template_name = 'course/login.html'

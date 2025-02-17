@@ -31,8 +31,13 @@ if not SECRET_KEY:
 DEBUG = os.getenv('DEBUG', '0') == '1'
 
 ALLOWED_HOSTS = os.environ.get('DJANGO_ALLOWED_HOSTS', 'localhost,127.0.0.1,localhost:8081').split(',')
+ALLOWED_HOSTS = ["localhost", "127.0.0.1", "testserver"]
+
 
 CSRF_TRUSTED_ORIGINS = ['http://localhost:8081']
+
+# Allow all methods (GET, POST, etc.)
+CORS_ALLOW_METHODS = ["GET", "POST", "OPTIONS"]
 
 # Security: Configure admins for error notifications
 ADMINS = [
@@ -56,6 +61,7 @@ INSTALLED_APPS = [
     'rest_framework_simplejwt',
     'corsheaders',
     'api',
+    'django_extensions',
 ]
 
 MIDDLEWARE = [
@@ -68,6 +74,8 @@ MIDDLEWARE = [
     'django.contrib.messages.middleware.MessageMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
     'debug_toolbar.middleware.DebugToolbarMiddleware',
+    'corsheaders.middleware.CorsMiddleware',
+     "django.middleware.common.CommonMiddleware"
     # 'course.middleware.UserActivityMiddleware',  # Custom middleware for tracking user activity
 ]
 
@@ -196,6 +204,7 @@ SIMPLE_JWT = {
 CORS_ALLOWED_ORIGINS = [
     "http://localhost:3000",  # React Native development server
     "http://127.0.0.1:3000",
+      "http://localhost:8081",
 ]
 CORS_ALLOW_CREDENTIALS = True
 
@@ -231,9 +240,10 @@ STRIPE_SECRET_KEY = os.getenv('STRIPE_SECRET_KEY')
 STRIPE_WEBHOOK_SECRET = os.getenv('STRIPE_WEBHOOK_SECRET')  # Required for webhook signature verification
 COURSE_PRICE = 199.00  # Course price in USD
 
-# Login/Logout Settings
-LOGIN_REDIRECT_URL = '/'
-LOGOUT_REDIRECT_URL = '/'
+# settings.py
+LOGIN_REDIRECT_URL = "/course/my-course/"  # Redirect to the dashboard or any valid path
+LOGOUT_REDIRECT_URL = "/login/"  # Redirect to login after logout
+
 LOGIN_URL = '/login/'
 
 # Debug Toolbar
