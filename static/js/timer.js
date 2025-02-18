@@ -50,9 +50,15 @@ class CourseTimer {
 
   async saveProgress() {
     if (!this.csrfToken) {
-      window.logger.error('[Timer] CSRF token is missing, skipping save');
-      return;
-  }
+        window.logger.error('[Timer] CSRF token is missing, skipping save');
+        return;
+    }
+    
+    if (this.timeSpent >= this.minTimeRequired) {
+        window.logger.info('[Timer] Time already met, skipping database update');
+        return; // 🛑 Prevent unnecessary DB updates
+    }
+
     window.logger.debug('[Timer] saveProgress called');
 
     const now = Date.now();
@@ -64,41 +70,42 @@ class CourseTimer {
     this.lastSaveAttempt = now;
     this.lastSaveTime = this.timeSpent;
 
-      try {
-          window.logger.info('[Timer] Saving progress:', { timeSpent: this.timeSpent, sectionId: this.sectionId });
+    try {
+        window.logger.info('[Timer] Saving progress:', { timeSpent: this.timeSpent, sectionId: this.sectionId });
 
-          const updateUrl = '/course/update_progress/';
-          
-          const response = await fetch(updateUrl, {
-              method: 'POST',
-              headers: {
-                  'Content-Type': 'application/json',
-                  'X-CSRFToken': this.csrfToken
-              },
-              body: JSON.stringify({
-                  section_id: this.sectionId,
-                  time_spent: this.timeSpent
-              })
-          });
+        const updateUrl = '/course/update_progress/';
 
-          const data = await response.json();
-          window.logger.debug('[Timer] saveProgress response:', data);
+        const response = await fetch(updateUrl, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-CSRFToken': this.csrfToken
+            },
+            body: JSON.stringify({
+                section_id: this.sectionId,
+                time_spent: this.timeSpent
+            })
+        });
 
-          if (data.status === 'success') {
-              this.lastSaveTime = this.timeSpent;
-              window.logger.info('[Timer] Progress saved successfully:', this.timeSpent);
+        const data = await response.json();
+        window.logger.debug('[Timer] saveProgress response:', data);
 
-              if (this.timeSpent >= this.minTimeRequired) {
-                  window.logger.info('[Timer] Minimum time met, reloading page');
-                  location.reload();
-              }
-          } else {
-              window.logger.error('[Timer] Error saving progress:', data);
-          }
-      } catch (error) {
-          window.logger.error('[Timer] Error saving progress:', error);
-      }
-  }
+        if (data.status === 'success') {
+            this.lastSaveTime = this.timeSpent;
+            window.logger.info('[Timer] Progress saved successfully:', this.timeSpent);
+
+            if (this.timeSpent >= this.minTimeRequired) {
+                window.logger.info('[Timer] Minimum time met, stopping progress updates');
+                return;
+            }
+        } else {
+            window.logger.error('[Timer] Error saving progress:', data);
+        }
+    } catch (error) {
+        window.logger.error('[Timer] Error saving progress:', error);
+    }
+}
+
 
   async initializeWithConfig() {
       window.logger.debug('[Timer] initializeWithConfig called');
@@ -146,8 +153,13 @@ class CourseTimer {
 
     this.timerInterval = setInterval(() => {
         if (document.visibilityState === 'visible') {
+            if (this.timeSpent >= this.minTimeRequired) {
+                clearInterval(this.timerInterval); // 🛑 Stop the timer once time is met
+                window.logger.info('[Timer] Minimum time reached, stopping timer');
+                return;
+            }
             this.timeSpent++;
-            this.updateProgress(); // ✅ Updates #timeSpent correctly
+            this.updateProgress();
 
             if (this.timeSpent % 30 === 0 || this.timeSpent === this.minTimeRequired) {
                 this.saveProgress();
@@ -157,6 +169,7 @@ class CourseTimer {
 
     window.logger.info('[Timer] Timer interval set:', this.timerInterval);
 }
+
 
 
 
