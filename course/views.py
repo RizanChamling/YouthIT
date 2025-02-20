@@ -465,12 +465,75 @@ def get_progress(request):
         print("[DEBUG] ⚠️ No Stored Progress Found, returning 0")
         return JsonResponse({'status': 'success', 'time_spent': 0, 'completed': False})
 
+from django.db import transaction
+from django.http import JsonResponse
+from django.shortcuts import get_object_or_404
+from django.utils import timezone
+from django.views.decorators.http import require_POST
+from django.contrib.auth.decorators import login_required
+
+from .models import Quiz, Question, Choice, QuizAttempt, UserProgress, CourseSection
+
 @login_required
 @require_POST
 def submit_quiz(request, quiz_id):
+    """
+    Handles quiz submission:
+    - Grades the quiz
+    - Saves QuizAttempt
+    - Updates UserProgress if the user passes the quiz
+    """
     quiz = get_object_or_404(Quiz, id=quiz_id)
-    # Logic to grade and save quiz attempt goes here
-    return JsonResponse({'status': 'success', 'message': 'Quiz submitted successfully'})
+    user = request.user
+    data = request.POST
+
+    try:
+        # Collect and grade answers
+        score = 0
+        total_questions = quiz.questions.count()
+
+        with transaction.atomic():
+            # Save user's answers and calculate score
+            for question in quiz.questions.all():
+                question_id = f"question_{question.id}"
+                selected_choice_id = data.get(question_id)
+
+                if selected_choice_id:
+                    selected_choice = get_object_or_404(Choice, id=selected_choice_id)
+                    if selected_choice.is_correct:
+                        score += 1
+
+            # Calculate percentage score
+            percentage_score = round((score / total_questions) * 100) if total_questions > 0 else 0
+            passed = percentage_score >= quiz.passing_score
+
+            # Save QuizAttempt record
+            attempt = QuizAttempt.objects.create(
+                user=user,
+                quiz=quiz,
+                score=percentage_score,
+                passed=passed,
+                completed_at=timezone.now()
+            )
+
+            # If the quiz is passed, mark the section as completed
+            if passed and quiz.section:
+                user_progress, created = UserProgress.objects.get_or_create(user=user, section=quiz.section)
+                user_progress.completed = True
+                user_progress.save()
+
+            # Return success response
+            return JsonResponse({
+                'status': 'success',
+                'score': percentage_score,
+                'passed': passed,
+                'message': 'Quiz submitted successfully'
+            })
+
+    except Exception as e:
+        print(f"[ERROR] Quiz submission failed: {e}")
+        return JsonResponse({'status': 'error', 'message': str(e)}, status=500)
+
 
 
 
