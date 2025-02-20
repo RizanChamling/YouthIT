@@ -1,4 +1,5 @@
 {% load static %} 
+
 {% if not prev_section_completed %}
 <div class="requirements-notice">
     <i class="fas fa-lock me-2"></i>
@@ -30,37 +31,20 @@
             </div>
             <div class="timer-info d-flex justify-content-between">
                 <span class="me-3">Time Spent: 
-                    <span id="timeSpent" class="fw-bold">
-                        Loading...
-                    </span>
-                    
+                    <span id="timeSpent" class="fw-bold">Loading...</span>
                 </span>
-                
-               
                 <span class="me-3">Required: <span class="fw-bold">{{ required_minutes }} minutes</span></span>
                 <span>Progress: 
-                    <span id="progressPercent" class="fw-bold">
-                        {{ progress_percentage }}%
-                    </span>
+                    <span id="progressPercent" class="fw-bold">{{ progress_percentage }}%</span>
                 </span>
-                
-                
             </div>
         </div>
 
         <input type="hidden" name="csrfmiddlewaretoken" value="{{ csrf_token }}">
 
-        {% comment %} <!-- Timer Configuration -->
-        <script id="timerConfig" type="application/json">
-            {{ timer_config|json_script:"timerConfig" }}
-        </script> {% endcomment %}
-
-    
-
-        
-
-
-
+        <!-- Timer Configuration -->
+        {{ timer_config|json_script:"timerConfig" }}
+       
 
         {% if debug %}
         <!-- Debug Info -->
@@ -163,61 +147,11 @@
 </div>
 
 
+<script src="{% static 'js/timer.js' %}" defer></script>
 
-{{ timer_config|json_script:"timerConfig" }}
 
-<script>
-    document.addEventListener("DOMContentLoaded", function () {
-        console.log("[🔥 DEBUG] Checking for `timerConfig`...");
-        const configElement = document.getElementById("timerConfig");
 
-        if (configElement) {
-            let script = document.createElement("script");
-            script.src = "{% static 'js/timer.js' %}";
-            script.defer = true;
-
-            // ✅ When script loads, trigger `CourseTimerInstance` setup
-            script.onload = function () {
-                console.log("[✅ DEBUG] `timer.js` fully loaded, initializing CourseTimerInstance...");
-                if (!window.CourseTimerInstance) {
-                    initializeCourseTimer();
-                }
-            };
-
-            document.body.appendChild(script);
-            console.log("[🔥 DEBUG] Loading `timer.js` dynamically...");
-        } else {
-            console.error("[❌ ERROR] `timerConfig` not found! Timer will not load.");
-        }
-    });
-
-    function initializeCourseTimer() {
-        console.log("[🔥 DEBUG] Running `initializeCourseTimer()`...");
-        const configElement = document.getElementById("timerConfig");
-
-        if (!configElement) {
-            console.error("[❌ ERROR] `timerConfig` element not found!");
-            return;
-        }
-
-        let config;
-        try {
-            config = JSON.parse(configElement.textContent.trim());
-            console.log("[🔥 DEBUG] Parsed `timerConfig`:", config);
-        } catch (error) {
-            console.error("[❌ ERROR] Failed to parse `timerConfig` JSON:", error);
-            return;
-        }
-
-        if (!window.CourseTimerInstance) {
-            window.CourseTimerInstance = new CourseTimer(config);
-            console.log("[✅ DEBUG] `CourseTimerInstance` successfully created:", window.CourseTimerInstance);
-        } else {
-            console.warn("[⚠️ WARNING] `CourseTimerInstance` already exists. Skipping reinitialization.");
-        }
-    }
-</script>
-
+<!-- ✅ Timer JS Initialization -->
 <script>
     document.addEventListener("DOMContentLoaded", function () {
         let timeSpent = parseInt("{{ user_progress.time_spent|default:0 }}") || 0;
@@ -234,62 +168,17 @@
     
             let timeSpentElement = document.getElementById("timeSpent");
             if (timeSpentElement) {
-                timeSpentElement.innerHTML = `${minutes}&nbsp;m&nbsp;${seconds}&nbsp;s`;
-                setTimeout(() => {
-                    timeSpentElement.innerHTML = `${minutes}&nbsp;m&nbsp;${seconds}&nbsp;s`;
-                }, 100);
+                timeSpentElement.innerHTML = `${minutes}m ${seconds}s`;
             } else {
-                console.error("[❌ ERROR] `#timeSpent` element not found in the DOM!");
+                console.error("[❌ ERROR] `#timeSpent` element not found!");
             }
     
-            let progressPercentage = Math.min((timeSpent / requiredTime) * 100, 100);
-            document.getElementById("progressPercent").innerText = progressPercentage.toFixed(1) + "%";
+            let progressPercentage = Math.min(Math.floor((timeSpent / requiredTime) * 100), 100);
+            document.getElementById("progressPercent").innerText = progressPercentage + "%";
             document.getElementById("timeProgress").style.width = progressPercentage + "%";
         }
     
         updateTimer();
-    
-        let timerInterval = setInterval(function () {
-            if (timeSpent < lastBackendUpdate + 1) {
-                timeSpent++;
-                updateTimer();
-            }
-        }, 1000);
-    
-        setInterval(function () {
-            fetch("/course/update_progress/", {
-                method: "POST",
-                headers: {
-                    "Content-Type": "application/json",
-                    "X-CSRFToken": document.querySelector("[name=csrfmiddlewaretoken]").value
-                },
-                body: JSON.stringify({ 
-                    section_id: "{{ section.id|default:0 }}",
-                    time_spent: timeSpent  // ✅ Send current timeSpent
-                })
-            })
-            .then(response => response.json())
-            .then(data => {
-                console.log(`[SYNC] Received backend time: ${data.time_spent}`);
-                if (data && data.time_spent !== undefined) {
-                    console.log(`[SYNC] Received backend time: ${data.time_spent}`);
-                    if (data.time_spent > timeSpent) {
-                        timeSpent = data.time_spent;
-                        lastBackendUpdate = timeSpent;
-                        updateTimer();
-                    }
-                } else {
-                    console.error("[❌ ERROR] Backend response is missing `time_spent`.");
-                }
-            })
-            .catch(error => console.error("Failed to sync time:", error));
-        }, 30000);
-        
-    
-        setTimeout(() => {
-            console.log("[🔥 DEBUG] Running `initializeCourseTimer()`...");
-            initializeCourseTimer();
-        }, 500);
     });
     
 </script>

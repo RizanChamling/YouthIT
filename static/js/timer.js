@@ -1,3 +1,30 @@
+function initializeCourseTimer() {
+    if (window.CourseTimerInstance) {
+        console.warn("[⚠️ WARNING] CourseTimerInstance already exists. Skipping initialization.");
+        return;  // ✅ Prevent reinitialization
+    }
+
+    const configElement = document.getElementById("timerConfig");
+    if (!configElement) {
+        console.error("[❌ ERROR] `timerConfig` element not found!");
+        return;
+    }
+
+    try {
+        const config = JSON.parse(configElement.textContent.trim());
+        window.CourseTimerInstance = new CourseTimer(config);
+        console.log("[✅ DEBUG] `CourseTimerInstance` successfully created:", window.CourseTimerInstance);
+    } catch (error) {
+        console.error("[❌ ERROR] Failed to parse `timerConfig` JSON:", error);
+    }
+}
+
+// ✅ Only one event listener
+document.addEventListener("DOMContentLoaded", initializeCourseTimer);
+
+
+
+
 class CourseTimer {
     constructor() {
         this.timeSpent = 0;
@@ -11,10 +38,17 @@ class CourseTimer {
         this.saveTimeout = null; // ✅ For debounce
         this.isSaving = false;   // ✅ Prevent concurrent saves
         this.isInitialized = false;
+        const csrfToken = document.querySelector('[name=csrfmiddlewaretoken]')?.value;
+        if (!csrfToken) {
+            console.error('[❌ ERROR] CSRF token not found in DOM!');
+}
+
 
         window.logger.info('[Timer] Initializing course timer');
         this.initializeWithConfig();
     }
+
+    
 
     formatTime(seconds) {
         const minutes = Math.floor(seconds / 60);
@@ -149,18 +183,15 @@ class CourseTimer {
     }
 
     initTimer() {
-        if (!this.isInitialized) {
-            window.logger.warn('[Timer] Timer not initialized, skipping initTimer');
-            return;
+        if (this.timerInterval) {
+            clearInterval(this.timerInterval); // ✅ Clear previous interval
         }
-    
-        if (this.timerInterval) return; // ✅ Prevent duplicate intervals
     
         this.timerInterval = setInterval(() => {
             if (this.timeSpent >= this.minTimeRequired) {
                 this.clearIntervals();
-                this.updateProgress();   // ✅ Update the UI one last time
-                this.saveProgress();     // ✅ Save the final progress
+                this.updateProgress();
+                this.saveProgress();
                 window.logger.info('[Timer] Minimum time reached, stopping timer and saving progress');
                 return;
             }
@@ -174,36 +205,51 @@ class CourseTimer {
     
 
     initSaveInterval() {
-        if (this.saveInterval) return; // ✅ Prevent duplicate intervals
-
+        if (this.saveInterval) {
+            clearInterval(this.saveInterval); // ✅ Clear previous interval
+        }
         this.saveInterval = setInterval(() => {
-            this.debounceSaveProgress(); // ✅ Use debounced save
+            this.debounceSaveProgress();
         }, 30000);
-
+    
         window.logger.info('[Timer] Save interval set for every 30 seconds');
     }
+    
+    
+    
 
     setupVisibilityHandler() {
+        if (this._visibilityEventAttached) return;  // ✅ Prevent duplicate events
+    
         document.addEventListener('visibilitychange', () => {
             if (!this.isInitialized) return;
-
+    
             if (document.visibilityState === 'visible') {
                 if (!this.timerInterval) this.initTimer();
-                if (!this.saveInterval) this.initSaveInterval();
+                if (!this.saveInterval && !this._saveIntervalInitialized) this.initSaveInterval();
             }
         });
+    
+        this._visibilityEventAttached = true;  // ✅ Mark as attached
+        window.logger.info('[Timer] Visibility event attached');
     }
+    
+    
 
     setupBeforeUnloadHandler() {
         window.addEventListener('pagehide', () => {
-            navigator.sendBeacon('/course/update_progress/', JSON.stringify({
-                section_id: this.sectionId,
-                time_spent: this.timeSpent,
-                csrfmiddlewaretoken: this.csrfToken
-            }));
-            window.logger.info('[Timer] Page hidden - Saving progress with beacon');
+            if (!this.isCompleted && !this.isSaving) { 
+                this.isSaving = true; // ✅ Prevent concurrent saves
+                navigator.sendBeacon('/course/update_progress/', JSON.stringify({
+                    section_id: this.sectionId,
+                    time_spent: this.timeSpent,
+                    csrfmiddlewaretoken: this.csrfToken
+                }));
+                window.logger.info('[Timer] Page hidden - Saving progress with beacon');
+            }
         }, { once: true }); // ✅ Only triggers once per page load
     }
+    
 
     clearIntervals() {
         if (this.timerInterval) clearInterval(this.timerInterval);
