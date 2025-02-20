@@ -216,9 +216,9 @@ def dashboard(request):
         messages.error(request, 'An error occurred while loading the dashboard.')
         return redirect('course:index')
 
-@login_required  # ✅ Ensure user is logged in
-@csrf_protect  # ✅ Secure against CSRF attacks
-@require_POST  # ✅ Accept only POST requests
+@login_required
+@csrf_protect
+@require_POST
 def update_progress(request):
     try:
         # ✅ Parse JSON request body
@@ -246,30 +246,37 @@ def update_progress(request):
         else:
             print(f"[⚠️ WARNING] Ignoring lower time_spent: {new_time_spent} (current: {progress.time_spent})")
 
-
         # ✅ Mark as completed if minimum time is met
+        next_section_url = None
         if progress.time_spent >= section.minimum_time_seconds and not progress.completed:
             progress.completed = True
             updated = True
             print(f"[✅ DEBUG] Section {section.id} marked as COMPLETED!")
 
+            # ✅ Get the next section
+            next_section = CourseSection.objects.filter(order__gt=section.order).order_by('order').first()
+            if next_section:
+                next_section_url = reverse('course:dashboard') + f'?section={next_section.id}'
+                print(f"[✅ DEBUG] Next section URL: {next_section_url}")
+
         if updated:
             progress.save()
             print(f"[✅ DEBUG] Progress Saved: time_spent={progress.time_spent}, completed={progress.completed}")
-            return JsonResponse({'status': 'success', 'time_spent': progress.time_spent, 'completed': progress.completed})
+            return JsonResponse({
+                'status': 'success',
+                'time_spent': progress.time_spent,
+                'completed': progress.completed,
+                'next_section_url': next_section_url  # ✅ Include the next section URL
+            })
         else:
             print("[ℹ️ DEBUG] No changes in progress data.")
             return JsonResponse({
                 'status': 'no_change',
-                'time_spent': progress.time_spent,  # ✅ Always return this
+                'time_spent': progress.time_spent,
                 'completed': progress.completed,
-                'message': 'No updates needed'
+                'message': 'No updates needed',
+                'next_section_url': next_section_url  # ✅ Include the next section URL even if no change
             }, status=200)
-        
-     
-
-        
-        
 
     except json.JSONDecodeError:
         return JsonResponse({'status': 'error', 'message': 'Invalid JSON format'}, status=400)
@@ -280,6 +287,8 @@ def update_progress(request):
     except Exception as e:
         print(f"[ERROR] ❌ Progress Update Failed: {e}")
         return JsonResponse({'status': 'error', 'message': str(e)}, status=500)
+
+
 
 @login_required
 @log_view_access

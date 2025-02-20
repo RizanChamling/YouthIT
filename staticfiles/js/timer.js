@@ -95,28 +95,28 @@ class CourseTimer {
             window.logger.error('[Timer] CSRF token is missing, skipping save');
             return;
         }
-
+    
         if (this.timeSpent > this.minTimeRequired) {
             window.logger.info('[Timer] Time already met, skipping database update');
             return;
         }
-
+    
         if (this.timeSpent === this.lastSaveTime) {
             window.logger.debug('[Timer] Skipping save: No new progress');
             return;
         }
-
-        if (this.isSaving) return; // ✅ Prevent concurrent saves
+    
+        if (this.isSaving) return;
         this.isSaving = true;
-
+    
         this.lastSaveTime = this.timeSpent;
-
+    
         try {
             window.logger.info('[Timer] Saving progress:', {
                 timeSpent: this.timeSpent,
                 sectionId: this.sectionId
             });
-
+    
             const updateUrl = '/course/update_progress/';
             const response = await fetch(updateUrl, {
                 method: 'POST',
@@ -129,19 +129,26 @@ class CourseTimer {
                     time_spent: this.timeSpent
                 })
             });
-
+    
             if (!response.ok) throw new Error(`HTTP error! Status: ${response.status}`);
-
+    
             const data = await response.json();
             window.logger.debug('[Timer] saveProgress response:', data);
-            if (data.status !== 'success') throw new Error('Backend error: ' + data.message);
-
+            if (data.status !== 'success' && data.status !== 'no_change') 
+                throw new Error('Backend error: ' + data.message);
+    
             this.lastSaveTime = this.timeSpent;
             window.logger.info('[Timer] Progress saved successfully:', this.timeSpent);
-
-            if (this.timeSpent > this.minTimeRequired) {
+    
+            // ✅ Redirect if section is completed and next section is available
+            if (data.completed && data.next_section_url) {
+                window.logger.info('[Timer] Section completed. Redirecting to next section...');
+                this.redirectToNextSection(data.next_section_url);
+            }
+    
+            if (this.timeSpent >= this.minTimeRequired) {
                 window.logger.info('[Timer] Minimum time met, stopping progress updates');
-                this.clearIntervals(); // ✅ Stop intervals when time is met
+                this.clearIntervals();
             }
         } catch (error) {
             window.logger.error('[Timer] Error saving progress:', error);
@@ -149,7 +156,19 @@ class CourseTimer {
             this.isSaving = false;
         }
     }
+    
+    redirectToNextSection(url) {
+        if (url) {
+            setTimeout(() => {
+                window.location.href = url;
+            }, 2000); // Optional delay before redirect
+        } else {
+            window.logger.error('[Timer] Next section URL is missing.');
+        }
+    }
+    
 
+    
     async initializeWithConfig() {
         window.logger.debug('[Timer] initializeWithConfig called');
         const configElement = document.getElementById('timerConfig');
