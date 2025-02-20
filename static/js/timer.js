@@ -161,7 +161,7 @@ class CourseTimer {
         if (url) {
             setTimeout(() => {
                 window.location.href = url;
-            }, 2000); // Optional delay before redirect
+            }, 1000); // Optional delay before redirect
         } else {
             window.logger.error('[Timer] Next section URL is missing.');
         }

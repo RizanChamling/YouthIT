@@ -44,7 +44,6 @@
 
         <!-- Timer Configuration -->
         {{ timer_config|json_script:"timerConfig" }}
-       
 
         {% if debug %}
         <!-- Debug Info -->
@@ -69,12 +68,30 @@
                         <li>Progress: {{ progress_percentage }}%</li>
                     </ul>
                 </dd>
+                <h6>Debug Information:</h6>
+    <ul>
+        <li>quiz_unlocked: {{ quiz_unlocked }}</li>
+        <li>user_progress.completed: {{ user_progress.completed }}</li>
+        <li>section.quizzes.exists: {{ section.quizzes.exists }}</li>
+    </ul>
             </dl>
         </div>
+
+        <div class="debug-info alert alert-info mt-3">
+            <h6>Template Debug Information:</h6>
+            <ul>
+                <li>Quiz Unlocked: {{ quiz_unlocked }}</li>
+                <li>User Progress Completed: {{ user_progress.completed }}</li>
+                <li>Quiz Exists: {{ section.quizzes.exists }}</li>
+            </ul>
+        </div>
+        
         {% endif %}
 
-        <!-- Content -->
-        <div class="content-wrapper">
+       
+
+         <!-- Content -->
+         <div class="content-wrapper">
             <div class="watermark">{{ user.username }}</div>
             <div class="course-content">
                 {{ section.content|safe }}
@@ -82,52 +99,56 @@
         </div>
 
         <!-- Quiz Section -->
-        {% if user_progress.completed and section.quizzes.exists %}
+        {% if section.quizzes.exists %}
             {% with quiz=section.quizzes.first %}
-            <div class="quiz-section" id="quiz-section">
-                <h2>Section Quiz</h2>
-                <div class="alert alert-info">
-                    <p>You need to score at least {{ quiz.passing_score }}% to pass this quiz and proceed to the next section.</p>
-                </div>
+                <div class="quiz-section" id="quiz-section">
+                    <h2>Section Quiz</h2>
 
-                <form method="POST" action="{% url 'course:submit_quiz' quiz.id %}" id="quiz-form">
-                    {% csrf_token %}
-
-                    {% for question in quiz.questions.all %}
-                        <div class="question-card" id="question-{{ question.id }}">
-                            <h5 class="mb-3">{{ forloop.counter }}. {{ question.text }}</h5>
-
-                            <ul class="choices-list">
-                                {% for choice in question.choices.all %}
-                                    <li class="choice-item">
-                                        <div class="form-check">
-                                            <input class="form-check-input" type="radio"
-                                                   name="question_{{ question.id }}"
-                                                   id="choice_{{ choice.id }}"
-                                                   value="{{ choice.id }}" required>
-                                            <label class="form-check-label" for="choice_{{ choice.id }}">
-                                                {{ choice.text }}
-                                            </label>
-                                        </div>
-                                    </li>
-                                {% endfor %}
-                            </ul>
+                    {% if quiz_unlocked %}
+                        <div class="alert alert-info">
+                            <p>You need to score at least {{ quiz.passing_score }}% to pass this quiz and proceed to the next section.</p>
                         </div>
-                    {% endfor %}
 
-                    <div class="d-grid gap-2 mb-4">
-                        <button type="submit" class="btn btn-primary btn-lg">Submit Quiz</button>
-                    </div>
-                </form>
-            </div>
+                        <form method="POST" action="{% url 'course:submit_quiz' quiz.id %}" id="quiz-form">
+                            {% csrf_token %}
+                            {% for question in questions %}
+                                <div class="question-card" id="question-{{ question.id }}">
+                                    <h5 class="mb-3">{{ forloop.counter }}. {{ question.text }}</h5>
+                                    <ul class="choices-list">
+                                        {% for choice in question.choices.all %}
+                                            <li class="choice-item">
+                                                <div class="form-check">
+                                                    <input class="form-check-input" type="radio"
+                                                           name="question_{{ question.id }}"
+                                                           id="choice_{{ choice.id }}"
+                                                           value="{{ choice.id }}" required>
+                                                    <label class="form-check-label" for="choice_{{ choice.id }}">
+                                                        {{ choice.text }}
+                                                    </label>
+                                                </div>
+                                            </li>
+                                        {% endfor %}
+                                    </ul>
+                                </div>
+                            {% endfor %}
+
+                            <div class="d-grid gap-2 mb-4">
+                                <button type="submit" class="btn btn-primary btn-lg">Submit Quiz</button>
+                            </div>
+                        </form>
+                    {% else %}
+                        <div class="alert alert-warning">
+                            <i class="fas fa-lock"></i> Complete this section to unlock the quiz.
+                        </div>
+                    {% endif %}
+                </div>
             {% endwith %}
         {% endif %}
 
         <!-- Navigation -->
         <div class="navigation-buttons d-flex justify-content-between">
             {% if prev_section %}
-                <a href="{% url 'course:section_detail' prev_section.id %}"
-                   class="btn btn-outline-primary">
+                <a href="{% url 'course:section_detail' prev_section.id %}" class="btn btn-outline-primary">
                     &larr; Previous Section
                 </a>
             {% else %}
@@ -136,8 +157,7 @@
 
             <div class="d-flex">
                 {% if next_section and user_progress.completed and quiz_passed %}
-                    <a href="{% url 'course:section_detail' next_section.id %}"
-                       class="btn btn-primary">
+                    <a href="{% url 'course:section_detail' next_section.id %}" class="btn btn-primary">
                         Next Section &rarr;
                     </a>
                 {% endif %}
@@ -145,7 +165,6 @@
         </div>
     </div>
 </div>
-
 
 <script src="{% static 'js/timer.js' %}" defer></script>
 

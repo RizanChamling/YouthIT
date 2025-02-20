@@ -67,11 +67,21 @@ def frontend_log(request):
     except Exception as e:
         return JsonResponse({"status": "error", "message": str(e)}, status=400)
 
+from django.shortcuts import render, get_object_or_404, redirect
+from django.contrib.auth.decorators import login_required
+from django.middleware.csrf import get_token
+from django.contrib import messages
+from django.urls import reverse
+from django.template.response import TemplateResponse
+from .models import CourseSection, UserProgress, QuizAttempt
+from .logging_utils import log_view_access, log_error, log_sidebar_event, log_timer_event
+
 @login_required
 @log_view_access
 def dashboard(request):
     try:
         print("Entering dashboard view")
+
         # Check if user has paid
         print("Checking if user has paid")
         if not request.user.userprofile.has_paid:
@@ -80,11 +90,12 @@ def dashboard(request):
             return redirect('login')
         print("User has paid")
 
+        # Retrieve all course sections
         print("Getting sections")
         sections = CourseSection.objects.all().prefetch_related('quizzes')
         print(f"Sections: {sections}")
 
-        # Get progress for all sections
+        # Get user progress
         print("Getting user progress")
         progress_data = UserProgress.objects.filter(user=request.user)
         progress_dict = {p.section_id: p for p in progress_data}
@@ -97,7 +108,7 @@ def dashboard(request):
         progress_percentage = (completed_sections / total_sections * 100) if total_sections > 0 else 0
         print(f"Total sections: {total_sections}, Completed sections: {completed_sections}, Progress percentage: {progress_percentage}")
 
-        # Get current section
+        # Determine the current section
         print("Getting current section")
         current_section = None
         if request.GET.get('section'):
@@ -108,40 +119,34 @@ def dashboard(request):
             })
             print(f"Current section (from GET): {current_section}")
         else:
-            # Find first incomplete section or last section
             for section in sections:
                 if section.id not in progress_dict or not progress_dict[section.id].completed:
                     current_section = section
                     break
             if not current_section and sections:
-                current_section = sections.first() # Start with the first section
+                current_section = sections.first()
             print(f"Current section (from loop): {current_section}")
 
         # Calculate prev_section_completed
         print("Calculating prev_section_completed")
-        prev_section_completed = True  # Default to True for the first section
+        prev_section_completed = True
         if current_section != sections.first():
-            # Find the previous section based on order
             prev_section = CourseSection.objects.filter(order__lt=current_section.order).order_by('-order').first()
             if prev_section:
-                # Check if the previous section is completed
                 prev_progress = progress_dict.get(prev_section.id)
                 prev_section_completed = prev_progress and prev_progress.completed
             else:
-                prev_section_completed = False # Should not usually happen, but handle just in case
+                prev_section_completed = False
         print(f"Prev section completed: {prev_section_completed}")
-
 
         # Attach progress and availability to sections
         print("Attaching progress and availability to sections")
-        last_completed = True  # First section is always available
+        last_completed = True
         for section in sections:
-            # Attach progress
             section.progress = progress_dict.get(section.id)
             if section.progress:
                 section.progress.time_percentage = min(
-                    (section.progress.time_spent / section.minimum_time_seconds * 100),
-                    100
+                    (section.progress.time_spent / section.minimum_time_seconds * 100), 100
                 )
                 minutes = section.progress.time_spent // 60
                 seconds = section.progress.time_spent % 60
@@ -150,71 +155,73 @@ def dashboard(request):
             # Determine availability
             section.available = last_completed
             if section.progress and section.progress.completed:
-                # If this section is completed, next section becomes available
                 last_completed = True
             else:
-                # If this section is not completed, subsequent sections are locked
                 last_completed = False
         print("Progress and availability attached")
 
-        # Prepare timer configuration if there's a current section
+        # Quiz unlock logic
+        print("Processing quiz unlock logic")
+        quiz_unlocked = False
+        quiz_passed = False
+        quiz = None
+        questions = None
+        current_progress = progress_dict.get(current_section.id) if current_section else None
+
+        if current_section and current_section.quizzes.exists():
+            quiz = current_section.quizzes.first()
+            questions = quiz.questions.all()
+            quiz_unlocked = current_progress.completed if current_progress else False
+
+            try:
+                latest_attempt = QuizAttempt.objects.filter(user=request.user, quiz=quiz).latest('completed_at')
+                quiz_passed = latest_attempt.score >= quiz.passing_score
+            except QuizAttempt.DoesNotExist:
+                quiz_passed = False
+
+        # Timer configuration
         print("Preparing timer configuration")
-        # ✅ FIXED CODE
         timer_config = None
         if current_section:
-            current_progress = progress_dict.get(current_section.id, None)  # ✅ Default to None
-            log_timer_event(request.user, current_section.id if current_section else None, 'creating_timer_config', 0, {
-                'raw_values': {
-                    'minimum_time_seconds': current_section.minimum_time_seconds if current_section else None,
-                    'time_spent': current_progress.time_spent if current_progress else 0,  # ✅ No more error
-                    'section_id': current_section.id if current_section else None,
-                    'completed': bool(current_progress and current_progress.completed)
-                }
-            })
-
             timer_config = {
-    'minTimeRequired': current_section.minimum_time_seconds,
-    'initialTimeSpent': current_progress.time_spent if current_progress else 0,  # ✅ Fixed
-    'sectionId': current_section.id,
-    'csrfToken': get_token(request),
-    'username': request.user.username,
-    'isCompleted': bool(current_progress and current_progress.completed),
-    'required_minutes': current_section.minimum_time_seconds // 60,
-    'time_spent': current_progress.time_spent if current_progress else 0  # ✅ Fixed
-}
+                'minTimeRequired': current_section.minimum_time_seconds,
+                'initialTimeSpent': current_progress.time_spent if current_progress else 0,
+                'sectionId': current_section.id,
+                'csrfToken': get_token(request),
+                'username': request.user.username,
+                'isCompleted': bool(current_progress and current_progress.completed),
+                'required_minutes': current_section.minimum_time_seconds // 60,
+                'time_spent': current_progress.time_spent if current_progress else 0
+            }
 
-
-        print(f"Timer config: {timer_config}")
-
+        # Context data
         print("Creating context")
         context = {
             'sections': sections,
             'current_section': current_section,
+            'user_progress': current_progress,
             'progress_percentage': round(progress_percentage, 1),
             'active_page': 'dashboard',
             'timer_config': timer_config,
-            'prev_section_completed': prev_section_completed,  # Pass to the template
-            'required_minutes': current_section.minimum_time_seconds // 60,
-            'time_spent': current_progress.time_spent if current_progress else 0  # ✅ Fixed
-
+            'prev_section_completed': prev_section_completed,
+            'quiz_unlocked': quiz_unlocked,  # ✅ Added quiz_unlocked
+            'quiz_passed': quiz_passed,      # ✅ Added quiz_passed
+            'quiz': quiz,
+            'questions': questions,
+            'required_minutes': current_section.minimum_time_seconds // 60 if current_section else None,
+            'time_spent': current_progress.time_spent if current_progress else 0
         }
+
         print(f"Context: {context}")
-
-        log_timer_event(request.user, current_section.id if current_section else None, 'dashboard_loaded', 0, {
-            'timer_config': timer_config
-        })
-
-        log_timer_event(request.user, current_section.id if current_section else None, 'dashboard_context', 0, {
-            'timer_config': timer_config
-        })
-
         print("Rendering template")
         return TemplateResponse(request, 'course/dashboard.html', context)
+
     except Exception as e:
         log_error('dashboard_error', str(e), request.user)
         print(f"Exception in dashboard view: {e}")
         messages.error(request, 'An error occurred while loading the dashboard.')
         return redirect('course:index')
+
 
 @login_required
 @csrf_protect
@@ -323,16 +330,37 @@ def section_detail(request, section_id):
             prev_section_completed = prev_progress.completed
         except UserProgress.DoesNotExist:
             prev_section_completed = False
-
-    # Check if quiz is passed
+  # ✅ Quiz unlock logic
+    quiz_unlocked = False
     quiz_passed = True
+    quiz = None
+    questions = None
+
     if section.quizzes.exists():
         quiz = section.quizzes.first()
+        questions = quiz.questions.all()
+
+        # Unlock quiz if section is completed
+        quiz_unlocked = progress.completed
+
+        # Check if quiz is passed
         try:
-            latest_attempt = QuizAttempt.objects.filter(user=request.user, quiz=quiz).latest('attempt_time')
+            latest_attempt = QuizAttempt.objects.filter(user=request.user, quiz=quiz).latest('completed_at')
             quiz_passed = latest_attempt.score >= quiz.passing_score
         except QuizAttempt.DoesNotExist:
             quiz_passed = False
+
+    print(f"[DEBUG] section.quizzes.exists: {section.quizzes.exists()}")
+    print(f"[DEBUG] progress.completed: {progress.completed}")
+    print(f"[DEBUG] quiz_unlocked before template: {quiz_unlocked}")
+
+            
+     # ✅ ADD PRINTS HERE!
+    print(f"[DEBUG] User Progress - Time Spent: {progress.time_spent}, Completed: {progress.completed}")
+    print(f"[DEBUG] Section Quiz Exists: {section.quizzes.exists()}")
+    print(f"[DEBUG] Quiz Unlocked: {quiz_unlocked}")
+    print(f"[DEBUG] Quiz Passed: {quiz_passed}")
+    print(f"[DEBUG] Questions Count: {questions.count() if questions else 0}")
 
     # Get next and previous sections
     next_section = CourseSection.objects.filter(order__gt=section.order).order_by('order').first()
@@ -386,21 +414,24 @@ def section_detail(request, section_id):
     })
 
     context = {
-        'section': section,
-        'next_section': next_section,
-        'prev_section': prev_section,
-        'user_progress': progress,
-        'timer_config': timer_config_json,
-        'debug': True,  # Temporarily force debug to true to see debug info
-        'progress_percentage': round(progress_percentage, 1),
-        'minutes_spent': minutes_spent,
-        'seconds_spent': seconds_spent,
-        'prev_section_completed': prev_section_completed,
-        'quiz_passed': quiz_passed,
-        'quiz_passed': quiz_passed,
-        'required_minutes': required_minutes , # Add required_minutes to context
-        'time_spent': progress.time_spent
-    }
+    'section': section,
+    'next_section': next_section,
+    'prev_section': prev_section,
+    'user_progress': progress,
+    'timer_config': timer_config_json,
+    'debug': True,
+    'progress_percentage': round(progress_percentage, 1),
+    'minutes_spent': minutes_spent,
+    'seconds_spent': seconds_spent,
+    'prev_section_completed': prev_section_completed,
+    'quiz_unlocked': quiz_unlocked,  # ✅ Ensure this is passed
+    'quiz_passed': quiz_passed,
+    'quiz': quiz,
+    'questions': questions,
+    'required_minutes': required_minutes,
+    'time_spent': progress.time_spent
+}
+
 
     # Log timer initialization data
     log_timer_event(request.user, section.id, 'timer_initialization', progress.time_spent, {
@@ -415,14 +446,10 @@ def section_detail(request, section_id):
     })
 
     print("🚀 Timer Config (Before Passing to Template):", json.dumps(timer_config, indent=4))
-    return render(request, 'course/detail.html', {
-        'section': section,
-        'user_progress': progress,
-        'timer_config': timer_config,
-        'progress_percentage': min((progress.time_spent / section.minimum_time_seconds) * 100, 100),
-        'minutes_spent': progress.time_spent // 60,
-        'seconds_spent': progress.time_spent % 60
-    })
+    return render(request, 'course/detail.html', context)
+
+
+
 
 @login_required
 def get_progress(request):
@@ -437,6 +464,13 @@ def get_progress(request):
     except UserProgress.DoesNotExist:
         print("[DEBUG] ⚠️ No Stored Progress Found, returning 0")
         return JsonResponse({'status': 'success', 'time_spent': 0, 'completed': False})
+
+@login_required
+@require_POST
+def submit_quiz(request, quiz_id):
+    quiz = get_object_or_404(Quiz, id=quiz_id)
+    # Logic to grade and save quiz attempt goes here
+    return JsonResponse({'status': 'success', 'message': 'Quiz submitted successfully'})
 
 
 
