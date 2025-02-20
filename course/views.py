@@ -159,31 +159,31 @@ def dashboard(request):
 
         # Prepare timer configuration if there's a current section
         print("Preparing timer configuration")
+        # ✅ FIXED CODE
         timer_config = None
         if current_section:
-            current_progress = progress_dict.get(current_section.id)
+            current_progress = progress_dict.get(current_section.id, None)  # ✅ Default to None
             log_timer_event(request.user, current_section.id if current_section else None, 'creating_timer_config', 0, {
                 'raw_values': {
                     'minimum_time_seconds': current_section.minimum_time_seconds if current_section else None,
-                    'time_spent': current_progress.time_spent if current_progress else 0,
+                    'time_spent': current_progress.time_spent if current_progress else 0,  # ✅ No more error
                     'section_id': current_section.id if current_section else None,
-                    'completed': bool(current_progress and current_progress.completed) if current_progress else False
+                    'completed': bool(current_progress and current_progress.completed)
                 }
             })
-            timer_config = {
-                'minTimeRequired': current_section.minimum_time_seconds,
-                'initialTimeSpent': current_progress.time_spent if current_progress else 0,
-                'sectionId': current_section.id,
-                'csrfToken': get_token(request),
-                'username': request.user.username,
-                'isCompleted': bool(current_progress and current_progress.completed),
-                'required_minutes': current_section.minimum_time_seconds // 60,
-                'time_spent': current_progress.time_spent
 
-            }
-            log_timer_event(request.user, current_section.id if current_section else None, 'timer_config_created', 0, {
-                'timer_config': timer_config
-            })
+            timer_config = {
+    'minTimeRequired': current_section.minimum_time_seconds,
+    'initialTimeSpent': current_progress.time_spent if current_progress else 0,  # ✅ Fixed
+    'sectionId': current_section.id,
+    'csrfToken': get_token(request),
+    'username': request.user.username,
+    'isCompleted': bool(current_progress and current_progress.completed),
+    'required_minutes': current_section.minimum_time_seconds // 60,
+    'time_spent': current_progress.time_spent if current_progress else 0  # ✅ Fixed
+}
+
+
         print(f"Timer config: {timer_config}")
 
         print("Creating context")
@@ -195,7 +195,8 @@ def dashboard(request):
             'timer_config': timer_config,
             'prev_section_completed': prev_section_completed,  # Pass to the template
             'required_minutes': current_section.minimum_time_seconds // 60,
-            'time_spent': current_progress.time_spent
+            'time_spent': current_progress.time_spent if current_progress else 0  # ✅ Fixed
+
         }
         print(f"Context: {context}")
 
@@ -242,6 +243,9 @@ def update_progress(request):
             progress.time_spent = new_time_spent
             updated = True
             print(f"[✅ DEBUG] Updating time_spent to {new_time_spent}")
+        else:
+            print(f"[⚠️ WARNING] Ignoring lower time_spent: {new_time_spent} (current: {progress.time_spent})")
+
 
         # ✅ Mark as completed if minimum time is met
         if progress.time_spent >= section.minimum_time_seconds and not progress.completed:
@@ -255,7 +259,15 @@ def update_progress(request):
             return JsonResponse({'status': 'success', 'time_spent': progress.time_spent, 'completed': progress.completed})
         else:
             print("[ℹ️ DEBUG] No changes in progress data.")
-            return JsonResponse({'status': 'no_change', 'message': 'No updates needed'}, status=200)
+            return JsonResponse({
+                'status': 'no_change',
+                'time_spent': progress.time_spent,  # ✅ Always return this
+                'completed': progress.completed,
+                'message': 'No updates needed'
+            }, status=200)
+        
+     
+
         
         
 

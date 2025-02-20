@@ -218,84 +218,78 @@
     }
 </script>
 
-
 <script>
     document.addEventListener("DOMContentLoaded", function () {
-        let timeSpent = parseInt("{{ user_progress.time_spent }}") || 0;
-        let requiredTime = parseInt("{{ section.minimum_time_seconds }}") || 1; // Avoid division by zero
-        let lastBackendUpdate = timeSpent; // Store the last known backend value
+        let timeSpent = parseInt("{{ user_progress.time_spent|default:0 }}") || 0;
+        let requiredTime = parseInt("{{ section.minimum_time_seconds|default:1 }}") || 1;
+        let lastBackendUpdate = timeSpent;
     
         console.log("[DEBUG] Initial timeSpent from backend:", timeSpent);
-
+    
         function updateTimer() {
             let minutes = Math.floor(timeSpent / 60);
             let seconds = timeSpent % 60;
-        
+    
             console.log(`[DEBUG] Time Updated: ${minutes}m ${seconds}s (timeSpent=${timeSpent})`);
-        
+    
             let timeSpentElement = document.getElementById("timeSpent");
-        
             if (timeSpentElement) {
-                // Apply the correct format **immediately**
                 timeSpentElement.innerHTML = `${minutes}&nbsp;m&nbsp;${seconds}&nbsp;s`;
-        
-                // **Ensure no other script overrides this by forcing a second update**
                 setTimeout(() => {
                     timeSpentElement.innerHTML = `${minutes}&nbsp;m&nbsp;${seconds}&nbsp;s`;
-                }, 100);  // Delay 100ms to counter UI resets
+                }, 100);
             } else {
                 console.error("[❌ ERROR] `#timeSpent` element not found in the DOM!");
             }
-        
+    
             let progressPercentage = Math.min((timeSpent / requiredTime) * 100, 100);
             document.getElementById("progressPercent").innerText = progressPercentage.toFixed(1) + "%";
             document.getElementById("timeProgress").style.width = progressPercentage + "%";
         }
-        
-        
-        
     
-        // Call update immediately to prevent flickering
         updateTimer();
     
-        // Increment frontend time every second, **but prevent going ahead of the backend**
         let timerInterval = setInterval(function () {
-            if (timeSpent < lastBackendUpdate + 1) { // Prevents frontend getting ahead
+            if (timeSpent < lastBackendUpdate + 1) {
                 timeSpent++;
                 updateTimer();
             }
         }, 1000);
     
-        // Sync backend time every 30 seconds instead of 60
         setInterval(function () {
             fetch("/course/update_progress/", {
-                method: "POST",  // Change GET to POST
+                method: "POST",
                 headers: {
                     "Content-Type": "application/json",
                     "X-CSRFToken": document.querySelector("[name=csrfmiddlewaretoken]").value
                 },
-                body: JSON.stringify({ section_id: {{ section.id }} }) // Pass section ID
+                body: JSON.stringify({ 
+                    section_id: "{{ section.id|default:0 }}",
+                    time_spent: timeSpent  // ✅ Send current timeSpent
+                })
             })
             .then(response => response.json())
             .then(data => {
                 console.log(`[SYNC] Received backend time: ${data.time_spent}`);
-                if (data.time_spent > timeSpent) {
-                    console.log(`[SYNC] Updating frontend time from ${timeSpent} to ${data.time_spent}`);
-                    timeSpent = data.time_spent;
-                    lastBackendUpdate = timeSpent; 
-                    updateTimer();
+                if (data && data.time_spent !== undefined) {
+                    console.log(`[SYNC] Received backend time: ${data.time_spent}`);
+                    if (data.time_spent > timeSpent) {
+                        timeSpent = data.time_spent;
+                        lastBackendUpdate = timeSpent;
+                        updateTimer();
+                    }
+                } else {
+                    console.error("[❌ ERROR] Backend response is missing `time_spent`.");
                 }
             })
             .catch(error => console.error("Failed to sync time:", error));
         }, 30000);
         
     
-    document.addEventListener("DOMContentLoaded", function () {
         setTimeout(() => {
             console.log("[🔥 DEBUG] Running `initializeCourseTimer()`...");
             initializeCourseTimer();
-        }, 500);  // 500ms delay to ensure DOM is ready
+        }, 500);
     });
-    
     
 </script>
