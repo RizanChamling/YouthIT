@@ -153,21 +153,25 @@ class CourseTimer {
             window.logger.warn('[Timer] Timer not initialized, skipping initTimer');
             return;
         }
-
+    
         if (this.timerInterval) return; // ✅ Prevent duplicate intervals
-
+    
         this.timerInterval = setInterval(() => {
-            if (this.timeSpent > this.minTimeRequired) {
+            if (this.timeSpent >= this.minTimeRequired) {
                 this.clearIntervals();
-                window.logger.info('[Timer] Minimum time reached, stopping timer');
+                this.updateProgress();   // ✅ Update the UI one last time
+                this.saveProgress();     // ✅ Save the final progress
+                window.logger.info('[Timer] Minimum time reached, stopping timer and saving progress');
                 return;
             }
             this.timeSpent++;
             this.updateProgress();
         }, 1000);
-
+    
         window.logger.info('[Timer] Timer interval set:', this.timerInterval);
     }
+    
+    
 
     initSaveInterval() {
         if (this.saveInterval) return; // ✅ Prevent duplicate intervals
